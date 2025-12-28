@@ -36,6 +36,31 @@ func (h *ChannelHandler) GenerateContext(c *gin.Context) {
 
 	ctx := context.Background()
 
+	// Step 0: Check if we have cached context less than 15 days old
+	log.Printf("Checking for existing context for channel: %s", req.ChannelID)
+	existingChannel, err := h.getChannelContext(req.ChannelID)
+	if err == nil && existingChannel != nil {
+		// Calculate age of the cached context
+		age := time.Since(existingChannel.UpdatedAt)
+		maxAge := 15 * 24 * time.Hour // 15 days
+
+		if age < maxAge {
+			log.Printf("Returning cached context for channel %s (age: %.1f days)", req.ChannelID, age.Hours()/24)
+			response := models.ContextResponse{
+				ChannelID:   existingChannel.ChannelID,
+				ChannelName: existingChannel.ChannelName,
+				Context:     existingChannel.Context,
+				UpdatedAt:   existingChannel.UpdatedAt,
+			}
+			c.JSON(http.StatusOK, response)
+			return
+		}
+		log.Printf("Cached context expired (age: %.1f days), regenerating...", age.Hours()/24)
+	} else if err != sql.ErrNoRows {
+		// Log error but continue to generate new context
+		log.Printf("Warning: Error checking cached context: %v", err)
+	}
+
 	// Step 1: Get channel information
 	log.Printf("Fetching channel info for: %s", req.ChannelID)
 	channelInfo, err := h.youtubeService.GetChannelInfo(ctx, req.ChannelID)
