@@ -39,7 +39,7 @@ func (s *GeminiService) GenerateChannelContext(ctx context.Context, channelName 
 	// Configure generation parameters
 	model.SetTemperature(0.7)
 	model.SetTopP(0.9)
-	model.SetMaxOutputTokens(500)
+	model.SetMaxOutputTokens(2048)
 
 	// Build the prompt
 	prompt := s.buildPrompt(channelName, videos)
@@ -82,16 +82,17 @@ Top Videos:
 
 	for i, video := range videos {
 		prompt += fmt.Sprintf("\n%d. Title: %s\n   Views: %d\n   Content: %s\n",
-			i+1, video.Title, video.ViewCount, truncateText(video.Content, 500))
+			i+1, video.Title, video.ViewCount, truncateText(video.Content, 3000))
 	}
 
 	prompt += `
-Based on the above information, create a short, informative summary (3-5 sentences) that describes:
+Based on the above information, create a detailed, informative summary that describes:
 1. What this YouTube channel is about
-2. The main themes and topics covered
+2. The main themes and topics covered across the videos
 3. The type of content viewers can expect
+4. Key insights or unique aspects of the content
 
-Keep it concise and viewer-friendly. Focus on what makes this channel unique and valuable.`
+Provide a comprehensive overview that gives viewers a clear understanding of the channel's value and content style. Aim for 5-8 sentences or 150-250 words.`
 
 	return prompt
 }

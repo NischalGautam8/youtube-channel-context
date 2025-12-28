@@ -22,6 +22,7 @@ func main() {
 	if cfg.GeminiAPIKey == "" {
 		log.Fatal("GEMINI_API_KEY is required")
 	}
+	// RapidAPIKey is optional - the service will work with fallbacks if not provided
 
 	// Connect to database
 	if err := database.Connect(cfg); err != nil {
@@ -30,7 +31,15 @@ func main() {
 	defer database.Close()
 
 	// Initialize services
-	youtubeService := services.NewYouTubeService(cfg.YoutubeAPIKey)
+	var transcriptService *services.TranscriptService
+	if cfg.RapidAPIKey != "" {
+		transcriptService = services.NewTranscriptService(cfg.RapidAPIKey)
+		log.Printf("RapidAPI transcript service initialized")
+	} else {
+		log.Printf("Warning: RAPIDAPI_KEY not set - using fallback transcript methods only")
+	}
+
+	youtubeService := services.NewYouTubeService(cfg.YoutubeAPIKey, transcriptService)
 	geminiService, err := services.NewGeminiService(cfg.GeminiAPIKey)
 	if err != nil {
 		log.Fatalf("Failed to initialize Gemini service: %v", err)

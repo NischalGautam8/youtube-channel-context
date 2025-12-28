@@ -61,11 +61,11 @@ func (h *ChannelHandler) GenerateContext(c *gin.Context) {
 	log.Printf("Fetching transcripts for %d videos", len(topVideos))
 	var videosData []services.VideoData
 	for _, video := range topVideos {
-		// Try to get transcript, fall back to description
-		transcript, err := h.youtubeService.GetVideoTranscriptAlternative(ctx, video.VideoID)
+		// Try to get transcript using the fallback chain (RapidAPI -> timedtext -> description)
+		transcript, err := h.youtubeService.GetVideoTranscriptWithFallback(ctx, video.VideoID)
 		if err != nil {
-			log.Printf("Warning: Failed to fetch transcript for video %s: %v", video.VideoID, err)
-			transcript = video.Title // Use title as minimal fallback
+			log.Printf("Warning: Failed to fetch any content for video %s: %v, using title", video.VideoID, err)
+			transcript = video.Title // Use title as last resort
 		}
 
 		videosData = append(videosData, services.VideoData{

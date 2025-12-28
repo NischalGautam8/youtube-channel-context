@@ -11,7 +11,8 @@ import (
 )
 
 type YouTubeService struct {
-	apiKey string
+	apiKey             string
+	transcriptService  *TranscriptService
 }
 
 type VideoInfo struct {
@@ -25,9 +26,10 @@ type ChannelInfo struct {
 	ChannelName string
 }
 
-func NewYouTubeService(apiKey string) *YouTubeService {
+func NewYouTubeService(apiKey string, transcriptService *TranscriptService) *YouTubeService {
 	return &YouTubeService{
-		apiKey: apiKey,
+		apiKey:            apiKey,
+		transcriptService: transcriptService,
 	}
 }
 
@@ -307,6 +309,29 @@ func (s *YouTubeService) GetVideoTranscriptAlternative(ctx context.Context, vide
 	}
 
 	return strings.Join(textLines, " "), nil
+}
+
+// GetVideoTranscriptWithFallback tries multiple methods to get transcript
+// Priority: 1. RapidAPI, 2. Public timedtext, 3. Video description
+func (s *YouTubeService) GetVideoTranscriptWithFallback(ctx context.Context, videoID string) (string, error) {
+	// First, try the RapidAPI transcript service if available
+	if s.transcriptService != nil {
+		transcript, err := s.transcriptService.GetVideoTranscript(ctx, videoID)
+		if err == nil && transcript != "" {
+			return transcript, nil
+		}
+		// Log the error but continue to fallback
+		fmt.Printf("RapidAPI transcript failed for video %s: %v, trying fallback\n", videoID, err)
+	}
+
+	// Fallback 1: Try public timedtext endpoint
+	transcript, err := s.GetVideoTranscriptAlternative(ctx, videoID)
+	if err == nil && transcript != "" {
+		return transcript, nil
+	}
+
+	// Fallback 2: Return video description
+	return s.getVideoDescription(ctx, videoID)
 }
 
 // getVideoDescription fetches video description as fallback
